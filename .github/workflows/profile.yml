@@ -14,20 +14,46 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: rafay-overview
   cancel-in-progress: false
 
 jobs:
+  snake:
+    if: github.repository == 'Abdul-Rafay-Jamil/Abdul-Rafay-Jamil' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      graphic: ${{ steps.pack.outputs.graphic }}
+    steps:
+      # Adapted from https://github.com/walidbosso/walidbosso/blob/main/.github/workflows/snake.yml
+      # Generate an SVG for this account, with no write access in this job.
+      - name: Generate the contribution snake
+        uses: Platane/snk/svg-only@d8f6715049803e982ee5ff501b6b9b7d5deeb09b # v3.5.0
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/github-snake.svg?palette=github-dark&color_snake=#3c7dd9
+      - name: Pass the compressed vector graphic to the profile job
+        id: pack
+        shell: bash
+        run: |
+          test -s dist/github-snake.svg
+          echo "graphic=$(gzip -nc dist/github-snake.svg | base64 -w0)" >> "$GITHUB_OUTPUT"
+
   update:
+    needs: snake
+    permissions:
+      contents: write
     if: github.repository == 'Abdul-Rafay-Jamil/Abdul-Rafay-Jamil' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Build and publish the profile
         env:
+          SNAKE_SVG: ${{ needs.snake.outputs.graphic }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPLACE_README: ${{ inputs.replace_readme || false }}
         shell: python
@@ -288,9 +314,8 @@ jobs:
               if not days or len(weeks)>56:
                   raise ValueError('Incomplete calendar')
               active = sum(n>0 for x,y,n,dt in days)
-              peak = max(n for x,y,n,dt in days)
               last = date.fromisoformat(days[-1][3])
-              b=[rect(1,1,898,410,"#101926",14,'stroke="#304258" stroke-width="2"')]
+              b=[rect(1,1,898,459,"#101926",14,'stroke="#304258" stroke-width="2"')]
               def label(x,y,s,c='#9cb2ca',sz=15,weight=400,cls=''):
                   b.append(text(x,y,s,c,sz,weight,cls))
               label(28,35,'GITHUB   /   LAST 12 MONTHS', '#6fe3cf',14,700,'m')
@@ -327,42 +352,28 @@ jobs:
                   label(454,211,stats["totalIssueContributions"],'#eef5ff',26,700)
               b.append(rect(28,231,844,1,"#29394b"))
               label(28,259,'Contribution grid','#dcecff',17,600)
-              palette=['#24364b','#1b5c61','#218e84','#38c6a4','#86f5ca']
+              palette=['#161b22','#0e4429','#006d32','#26a641','#39d353']
               label(687,259,'Less','#aec0d6',13)
               for j,c in enumerate(palette):
                   b.append(rect(726+j*18,247,13,13,c,3))
               label(822,259,'More','#aec0d6',13)
-              step=min(15.8,843/max(1,len(weeks)))
-              x0=(900-(len(weeks)-1)*step)/2
-              def xy(x,y): return round(x0+step*x,2),round(284+step*y,2)
-              lit=[]
-              for x,y,n,dt in days:
-                  px,py=xy(x,y)
-                  shade=0 if n==0 else min(4,1+int(3.99*(n/max(peak,1))**.6))
-                  b.append(rect(round(px-6.5,2),round(py-6.5,2),13,13,palette[shade],2.6))
-                  if n: lit.append((x,y))
-              # Traverse lit cells by column, keeping right-angle turns on the calendar.
-              stops=[];row=3
-              for col in range(len(weeks)):
-                  rows=sorted(y for x,y in lit if x==col)
-                  if rows and abs(rows[-1]-row)<abs(rows[0]-row):
-                      rows.reverse()
-                  stops.append((col,row))
-                  for dest in rows:
-                      while row!=dest:
-                          row+=1 if dest>row else -1
-                          stops.append((col,row))
-              if len(stops)<2: stops.append(stops[0])
-              # Loop back over the same route. Animate the rover only, leaving counts intact.
-              route=stops+stops[-2:0:-1]+[stops[0]]
-              css=".rover{animation:tour "+str(max(12,round(len(route)*.105,1)))+"s linear infinite} @keyframes tour{"
-              for j,(u,v) in enumerate(route):
-                  xp,yp=xy(u,v)
-                  css+=f'{100*j/(len(route)-1):.4f}%{{transform:translate({xp}px,{yp}px)}}'
-              css+='}'
-              sx,sy=xy(*route[0])
-              b.append(f'<g class="rover" transform="translate({sx} {sy})"><circle r="15" fill="#061323" opacity=".65"/>'+bot()+'</g>')
-              return svg(900,412,f"{cal['totalContributions']} contributions over {active} active days",''.join(b),css)
+              # Keep the generated viewBox, CSS keyframes and progress bar together.
+              import gzip
+              import xml.etree.ElementTree as ET
+              ns = "http://www.w3.org/2000/svg"
+              ET.register_namespace("",ns)
+              raw = gzip.decompress(base64.b64decode(os.environ["SNAKE_SVG"],validate=True))
+              grid = ET.fromstring(raw)
+              if grid.tag != "{"+ns+"}svg" or not grid.get("viewBox"):
+                  raise RuntimeError("Missing snake SVG or viewBox")
+              for el in grid.iter():
+                  if el.tag.split("}")[-1].lower() in {"script","foreignobject","image","a","iframe"}:
+                      raise RuntimeError("Unexpected graphic content")
+                  if any(a.split("}")[-1].lower().startswith(("on","href")) for a in el.attrib):
+                      raise RuntimeError("Unexpected link or event handler")
+              grid.attrib.update(x="14", y="262", width="872", height="190", preserveAspectRatio="xMidYMid meet")
+              b.append(ET.tostring(grid,encoding="unicode"))
+              return svg(900,461,f"{cal['totalContributions']} contributions over {active} active days",''.join(b))
 
           def fallback():
               b=[rect(1,1,898,134,'#101926',14,'stroke="#304258" stroke-width="2"')]
