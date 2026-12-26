@@ -1,0 +1,442 @@
+name: Rafay profile
+on:
+  push:
+    paths:
+      - '.github/workflows/profile.yml'
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      replace_readme:
+        description: 'Replace my existing non-template README.md on first setup (old version stays in Git history)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rafay-overview
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'Abdul-Rafay-Jamil/Abdul-Rafay-Jamil' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Build and publish the profile
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPLACE_README: ${{ inputs.replace_readme || false }}
+        shell: python
+        run: |
+          """Profile build for Abdul-Rafay-Jamil. Only the built-in GitHub token is needed."""
+          import os, json, re, base64
+          from urllib.request import Request, HTTPRedirectHandler, build_opener
+          from urllib.parse import quote
+          from urllib.error import HTTPError
+          from html import escape
+          from collections import Counter
+          from datetime import date
+
+          OWNER = "Abdul-Rafay-Jamil"
+          SLUG = f"{OWNER}/{OWNER}"
+          LI = "https://www.linkedin.com/in/abdul-rafay-jamil-64b0a0316/"
+          INTRO = "assets/rafay-terminal.svg"
+          DASH = "assets/rafay-activity.svg"
+          ROOT = f"/repos/{SLUG}"
+          MARK = "<!-- rafay-overview:v1 -->"
+          LINK = "https://github.com/"
+          COL = ["#5eead4", "#91b8ff", "#b59aff", "#f6c177", "#f48ead", "#8193aa"]
+          class SameHost(HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  if not newurl.startswith("https://api.github.com/"):
+                      raise ValueError("Unexpected GitHub redirect")
+                  return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+          def api(path, data=None, method=None, optional=False):
+              headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                         "Accept": "application/vnd.github+json", "User-Agent": "rafay-profile"}
+              payload = None if data is None else json.dumps(data).encode()
+              if payload:
+                  headers["Content-Type"] = "application/json"
+              request = Request("https://api.github.com" + path, data=payload,
+                                headers=headers, method=method)
+              try:
+                  with build_opener(SameHost).open(request,timeout=30) as r:
+                      return json.load(r)
+              except HTTPError as e:
+                  if optional and e.code == 404:
+                      return None
+                  raise
+
+          def graphql(query, **params):
+              result = api("/graphql", {"query":query, "variables":params})
+              if result.get("errors"):
+                  raise RuntimeError("GitHub could not return public profile data.")
+              return result["data"]["user"]
+
+          def collect():
+              info = graphql("""query($login:String!){
+                user(login:$login) { contributionsCollection {
+                  totalCommitContributions totalPullRequestContributions
+                  totalPullRequestReviewContributions totalIssueContributions
+                  contributionCalendar {totalContributions weeks {
+                    contributionDays {date weekday contributionCount} }}}}}""",login=OWNER)
+              return info["contributionsCollection"]
+
+          def repositories():
+              sizes, public, cursor = Counter(), {}, None
+              while True:
+                  page = graphql("""query($login:String!, $after:String){
+                   user(login:$login){
+                    repositories(first:40,after:$after,ownerAffiliations:[OWNER],
+                                 privacy:PUBLIC,isFork:false){
+                      pageInfo{hasNextPage endCursor}
+                      nodes{name languages(first:35,orderBy:{field:SIZE,direction:DESC}){
+                       edges{size node{name}}}}}}}""",login=OWNER,after=cursor)["repositories"]
+                  for row in page["nodes"]:
+                      name = row["name"]
+                      if name.lower() == OWNER.lower(): continue
+                      public[re.sub('[^a-z0-9]', '', name.lower())] = name
+                      for edge in row["languages"]["edges"]:
+                          sizes[edge["node"]["name"]] += edge["size"]
+                  if not page["pageInfo"]["hasNextPage"]: break
+                  cursor = page["pageInfo"]["endCursor"]
+              return sizes,public
+
+          def clean_link(repo):
+              data = api('/repos/'+repo, optional=True)
+              if data and not data["private"] and data.get("visibility","public")=="public":
+                  return LINK + data['full_name']
+
+          def project_links(names):
+              urls = {}
+              for key in ["ideaxis","studybuddy","civicpulse"]:
+                  if key in names:
+                      urls[key] = LINK+OWNER+"/"+names[key]
+              def public(path):
+                  try:
+                      return clean_link(path)
+                  except (HTTPError,TimeoutError,OSError):
+                      print("::warning::Skipped a project whose visibility could not be verified.")
+              if "ideaxis" not in urls:
+                  urls["ideaxis"] = public(OWNER+"/IdeAxis")
+              if "civicpulse" not in urls:
+                  urls["civicpulse"] = public(OWNER+"/Civic_Pulse")
+              if "studybuddy" not in urls:
+                  urls["studybuddy"] = public(OWNER+"/StudyBuddy")
+              partner = "mominkhawaja-codes/rahbar-rag-kubernetes"
+              team_url = public(partner)
+              urls["rahbar"] = public(OWNER+"/RAHBAR") or team_url
+              for key, num, repo in [("ideaxis",8,OWNER+"/IdeAxis"),("rahbar",17,partner)]:
+                  if not urls.get(key) or (key=="rahbar" and not team_url): continue
+                  try:
+                      pr = api(f"/repos/{repo}/pulls/{num}",optional=True)
+                  except (HTTPError,TimeoutError,OSError):
+                      continue
+                  if pr and (pr.get("user") or {}).get("login","").lower()==OWNER.lower():
+                      urls[key+"pr"] = pr['html_url']
+              return urls
+
+          def readme(urls):
+              def link(k,label):
+                  return f"[{label}]({urls[k]})" if urls.get(k) else label
+              def pr(k):
+                  return " · "+link(k+"pr","My pull request") if urls.get(k+"pr") else ""
+              if not urls.get("civicpulse"):
+                  note=""
+              else:
+                  note="\nI also contributed to "+link("civicpulse","Civic Pulse")+", where operators review and prioritize AI-classified civic reports.\n"
+              return f"""{MARK}
+          ![Abdul Rafay Jamil — Software Engineering student at FAST-NUCES Islamabad. AI, backend and full-stack development.]({INTRO})
+
+          **Open to software and AI engineering internships** · Islamabad, Pakistan · [LinkedIn]({LI})
+
+          ## Selected projects
+
+          ### {link('ideaxis','IdeAxis')} · Decision engine
+
+          Would a small change to a score reverse a recommendation? I built the API gateway and decision engine for our two-person project. The engine tests **14 changes to scores and weights** and flags recommendations that change as a result.{pr('ideaxis')}
+
+          <details>
+          <summary>How I tested the system</summary>
+
+          I integrated four services and tested recovery on a local Kubernetes cluster using simulated scores. That let us check how the services handled failures independently of model output.
+
+          </details>
+
+          ### {link('rahbar','RAHBAR')} · Policy search · Team contribution
+
+          I fixed a Redis cache bug that treated **“above” and “below”** as equivalent in policy questions. I also connected local embeddings to a hosted language model.{pr('rahbar')}
+
+          <details>
+          <summary>What the retrieval test measured</summary>
+
+          On a 14-document index with 642 chunks, the team’s evaluation reported **94.29% Recall@5** for both clean queries and queries with seeded typos. This metric measures retrieval of relevant passages. Answer quality needs a separate evaluation.
+
+          </details>
+
+          ### {link('studybuddy','StudyBuddy')} · Collaborative learning
+
+          I built a Next.js app that turns course notes into quizzes, flashcards and a seven-day revision plan. Students can discuss questions in real time over WebSockets.
+
+          <details>
+          <summary>How the app fits together</summary>
+
+          I used TypeScript and Next.js for the app, Google OAuth for sign-in, Supabase for data and the Gemini API for study tools. I deployed it on Vercel.
+
+          </details>
+          {note}
+          ## Tools I use
+
+          | Area | Tools |
+          | --- | --- |
+          | AI & retrieval | Python, embeddings, hybrid search, ChromaDB, Gemini API |
+          | Backend & data | FastAPI, PostgreSQL, Redis, WebSockets |
+          | Web | TypeScript, React, Next.js, Supabase |
+          | Testing & delivery | Pytest, Docker, Kubernetes, GitHub Actions |
+
+          ## Development metrics
+
+          ![GitHub activity, language breakdown and animated contribution grid]({DASH})
+
+          [Repositories]({LINK}{OWNER}?tab=repositories) · [Public pull requests](https://github.com/search?q=is%3Apr+is%3Apublic+author%3A{OWNER}&type=pullrequests) · [Connect on LinkedIn]({LI})
+          """
+
+          def svg(w,h,title,body,css=""):
+              return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img">
+          <title>{escape(title)}</title>
+          <style>text{{font-family:'DejaVu Sans',Arial,sans-serif}}.m{{font-family:'DejaVu Sans Mono',monospace}}{css}
+          @media(prefers-reduced-motion:reduce){{*{{animation:none!important}}}}</style>
+          {body}
+          </svg>
+          """
+
+          def text(x,y,s,c="#e6edf5",size=15,weight=400,cls="",extra=""):
+              return f'<text x="{x}" y="{y}" class="{cls}" fill="{c}" font-size="{size}" font-weight="{weight}" {extra}>{escape(str(s))}</text>'
+
+          def rect(x,y,w,h,c,r=0,extra=""):
+              return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{c}" {extra}/>'
+
+          def bot():
+              # A custom little antenna rover. All coordinates are on a two-pixel grid.
+              return """<path fill="#111f32" stroke="#122138" stroke-width="2" d="M-8-8H8V-6H10V6H6V10H-6V6H-10V-6H-8Z"/>
+              <path fill="#88fff2" d="M-8-6H8V-4H10V4H8V6H-8V4H-10V-4H-8Z"/>
+              <path fill="#4abfbd" d="M-8 4H8V6H-8ZM-12-2H-10V4H-12ZM10-2H12V4H10Z"/>
+              <path fill="#163147" d="M-6-4H6V-2H8V2H6V4H-6V2H-8V-2H-6Z"/>
+              <path fill="#eafcff" d="M-5-2H-3V2H-5ZM3-2H5V2H3Z"/>
+              <path fill="#c3a5ff" d="M-8 6H-2V8H-8ZM2 6H8V8H2ZM-1-10H1V-6H-1Z"/>
+              <path fill="#ffd386" d="M-2-12H2V-9H-2Z"/>"""
+
+          def intro(branch):
+              b = ['''<defs>
+          <linearGradient id="shell" x2="1" y2=".38"><stop stop-color="#0d1724"/><stop offset=".58" stop-color="#101b2b"/><stop offset="1" stop-color="#132238"/></linearGradient>
+          <radialGradient id="halo"><stop stop-color="#27b4ac" stop-opacity=".21"/><stop offset="1" stop-color="#26b6bf" stop-opacity="0"/></radialGradient>
+          <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#6b91c2" opacity=".26"/></pattern>
+          </defs>''',rect(1,1,898,386,"url(#shell)",15,'stroke="#32445e" stroke-width="2"'),
+              rect(0,42,898,1,"#2c4159"),rect(535,53,348,316,"url(#dots)"),
+              '<circle cx="722" cy="207" r="142" fill="url(#halo)"/>']
+              for x,c in zip([25,45,65],['#ff8087','#ffce82','#63e5c7']):
+                  b.append(f'<circle cx="{x}" cy="22" r="5" fill="{c}"/>')
+              def txt(x,y,s,c="#c1d2e7",sz=17,w=400):
+                  b.append(text(x,y,s,c,sz,w,"m"))
+              txt(92,27,"rafay@islamabad  ~/portfolio","#9eb5cf",14)
+              txt(767,27,"profile.ts","#91b8ff",15)
+              txt(27,76,"$","#5eead4",19,700)
+              txt(50,76,"whoami","#eaf3ff",18)
+              b.append(text(26,123,"Abdul Rafay Jamil","#f2f8ff",41,700))
+              txt(28,154,"Software Engineering  ·  FAST-NUCES Islamabad","#aac0d6",16)
+              txt(27,194,"$","#5eead4",19,700)
+              txt(50,194,"cat profile.ts","#eaf3ff",18)
+              txt(28,223,"const","#c4a3ff")
+              txt(90,223,"rafay","#89c9ff")
+              txt(152,223,"= {")
+              txt(49,246,"builds:","#a6d4ff")
+              txt(131,246,'["AI tools", "APIs", "Web apps"],',"#80ebcd")
+              txt(49,269,"stack:","#a6d4ff")
+              txt(131,269,'["Python", "TypeScript"]',"#80ebcd")
+              txt(28,291,"};")
+              txt(27,329,"$","#5eead4",19,700)
+              txt(50,329,"git status -sb","#eaf3ff",18)
+              short = branch if len(branch)<17 else branch[:14]+"..."
+              status="## "+short+"...origin/"+short
+              txt(27,358,status,"#9fb9d9",16)
+              b.append(rect(round(27+9.64*len(status)+8,1),344,9,17,"#59e3cc",1,'class="cursor"'))
+              b.append('<g transform="translate(0 30)">')
+              b.append('''<g stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M568 178H862" stroke="#457890"/>
+          <path d="M580 178C633 178 604 104 661 104H763C817 104 786 178 850 178" stroke="#9c83e9"/>
+          <path d="M580 178C633 178 604 253 661 253H763C817 253 786 178 850 178" stroke="#49cab9"/>
+          <path d="M580 178C633 178 604 253 661 253H763C817 253 786 178 850 178" stroke="#b6ffed" stroke-dasharray="13 350" class="track"/>
+          </g>''')
+              for x,y,c in [(580,178,1),(661,104,2),(763,104,2),(661,253,0),(763,253,0),(850,178,1)]:
+                  b.append(f'<circle cx="{x}" cy="{y}" r="8" fill="#132238" stroke="{COL[c]}" stroke-width="2.5"/><circle cx="{x}" cy="{y}" r="2.6" fill="{COL[c]}"/>')
+              b.append('<circle cx="714" cy="178" r="56" fill="#0c1a2a" stroke="#498a92" stroke-width="1.5"/><circle cx="714" cy="178" r="48" fill="#13273a" stroke="#255962" stroke-dasharray="3 5"/>')
+              b.append('<g transform="translate(714 180) scale(2.7)"><g class="float">'+bot()+'</g></g>')
+              b.append('</g>')
+              return svg(900,388,"Abdul Rafay Jamil | Software Engineering at FAST-NUCES Islamabad", "".join(b),
+                  """.cursor{animation:blink 1.3s step-end infinite}.track{animation:flow 4.8s linear infinite}.float{animation:up 3s ease-in-out infinite}
+                  @keyframes blink{50%{opacity:0}}@keyframes flow{to{stroke-dashoffset:-363}}@keyframes up{50%{transform:translateY(-1.6px)}}""")
+
+          def metrics(stats, langs):
+              cal=stats['contributionCalendar']
+              weeks=cal['weeks']
+              days=[(x,d['weekday'],d['contributionCount'],d['date']) for x,w in enumerate(weeks) for d in w['contributionDays']]
+              if not days or len(weeks)>56:
+                  raise ValueError('Incomplete calendar')
+              active = sum(n>0 for x,y,n,dt in days)
+              peak = max(n for x,y,n,dt in days)
+              last = date.fromisoformat(days[-1][3])
+              b=[rect(1,1,898,410,"#101926",14,'stroke="#304258" stroke-width="2"')]
+              def label(x,y,s,c='#9cb2ca',sz=15,weight=400,cls=''):
+                  b.append(text(x,y,s,c,sz,weight,cls))
+              label(28,35,'GITHUB   /   LAST 12 MONTHS', '#6fe3cf',14,700,'m')
+              label(725,35,last.strftime('%d %b %Y').upper(),'#a4bad2',15,400,'m')
+              measures=[('Contributions',cal['totalContributions']),('Commits',stats['totalCommitContributions']),('Pull requests',stats['totalPullRequestContributions']),('Active days',active)]
+              for i,(name,num) in enumerate(measures):
+                  x=29+i*218
+                  if i: b.append(rect(x-23,55,1,60,"#2c4059"))
+                  label(x,86,f'{num:,}',"#eff6ff",32,700)
+                  label(x,113,name,'#b3c8df',16)
+              b.append(rect(28,134,844,1,"#29394b"))
+              if langs and sum(langs.values())>0:
+                  label(28,163,"Languages", "#dcecff",17,600)
+                  label(153,163,"by code size in public, non-fork repositories", "#9bb2cb",14)
+                  total=sum(langs.values())
+                  top=Counter(langs).most_common(4)
+                  other=total-sum(v for k,v in top)
+                  if other: top.append(("Other",other))
+                  left=28
+                  for i,(k,n) in enumerate(top):
+                      w=844*n/total
+                      if w>0:
+                          b.append(rect(round(left,2),177,round(w,2),8,COL[i],0))
+                          left+=w
+                      x=28+i*171
+                      b.append(f'<circle cx="{x+5}" cy="207" r="5" fill="{COL[i]}"/>')
+                      pct=f'{100*n/total:.1f}%' if 100*n/total>=.1 else '<0.1%'
+                      lbl=k if len(k)<=11 else k[:10]+'…'
+                      label(x+16,212,lbl+'  '+pct,'#c3d3e7',13 if len(lbl)>8 else 14)
+              else:
+                  label(28,170,'Pull request reviews', '#a0b6ce',16)
+                  label(28,211,stats["totalPullRequestReviewContributions"],'#eef5ff',26,700)
+                  label(454,170,'Issues opened','#a0b6ce',16)
+                  label(454,211,stats["totalIssueContributions"],'#eef5ff',26,700)
+              b.append(rect(28,231,844,1,"#29394b"))
+              label(28,259,'Contribution grid','#dcecff',17,600)
+              palette=['#24364b','#1b5c61','#218e84','#38c6a4','#86f5ca']
+              label(687,259,'Less','#aec0d6',13)
+              for j,c in enumerate(palette):
+                  b.append(rect(726+j*18,247,13,13,c,3))
+              label(822,259,'More','#aec0d6',13)
+              step=min(15.8,843/max(1,len(weeks)))
+              x0=(900-(len(weeks)-1)*step)/2
+              def xy(x,y): return round(x0+step*x,2),round(284+step*y,2)
+              lit=[]
+              for x,y,n,dt in days:
+                  px,py=xy(x,y)
+                  shade=0 if n==0 else min(4,1+int(3.99*(n/max(peak,1))**.6))
+                  b.append(rect(round(px-6.5,2),round(py-6.5,2),13,13,palette[shade],2.6))
+                  if n: lit.append((x,y))
+              # Traverse lit cells by column, keeping right-angle turns on the calendar.
+              stops=[];row=3
+              for col in range(len(weeks)):
+                  rows=sorted(y for x,y in lit if x==col)
+                  if rows and abs(rows[-1]-row)<abs(rows[0]-row):
+                      rows.reverse()
+                  stops.append((col,row))
+                  for dest in rows:
+                      while row!=dest:
+                          row+=1 if dest>row else -1
+                          stops.append((col,row))
+              if len(stops)<2: stops.append(stops[0])
+              # Loop back over the same route. Animate the rover only, leaving counts intact.
+              route=stops+stops[-2:0:-1]+[stops[0]]
+              css=".rover{animation:tour "+str(max(12,round(len(route)*.105,1)))+"s linear infinite} @keyframes tour{"
+              for j,(u,v) in enumerate(route):
+                  xp,yp=xy(u,v)
+                  css+=f'{100*j/(len(route)-1):.4f}%{{transform:translate({xp}px,{yp}px)}}'
+              css+='}'
+              sx,sy=xy(*route[0])
+              b.append(f'<g class="rover" transform="translate({sx} {sy})"><circle r="15" fill="#061323" opacity=".65"/>'+bot()+'</g>')
+              return svg(900,412,f"{cal['totalContributions']} contributions over {active} active days",''.join(b),css)
+
+          def fallback():
+              b=[rect(1,1,898,134,'#101926',14,'stroke="#304258" stroke-width="2"')]
+              b.append(text(28,33,"PROJECT METRICS","#79ebd1",15,600,"m"))
+              for x,num,lbl in [(28,"14","IdeAxis sensitivity checks"),(337,"642","RAHBAR index chunks"),(638,"94.29%","RAHBAR Recall@5")]:
+                  b += [text(x,78,num,size=30,weight=700),text(x,109,lbl,"#c5d1e1",16)]
+              return svg(900,136,"Verified project metrics","".join(b))
+
+          def build():
+              if os.environ.get("GITHUB_REPOSITORY","").lower()!=SLUG.lower():
+                  raise SystemExit("Use only the Abdul-Rafay-Jamil profile repository.")
+              repo=api(ROOT)
+              branch=repo['default_branch']
+              if repo["private"] or repo.get("archived") or os.environ.get('GITHUB_REF')!='refs/heads/'+branch:
+                  raise SystemExit("Choose the public profile repository and its default branch.")
+              ref=quote(branch,safe='/')
+              base=api(f"{ROOT}/git/ref/heads/{ref}")["object"]["sha"]
+              tree=api(f"{ROOT}/git/commits/{base}")["tree"]["sha"]
+              def old(path):
+                  f=api(f"{ROOT}/contents/{path}?ref={base}",optional=True)
+                  if f is None: return None
+                  if f.get('type')!='file' or f.get('encoding')!='base64':
+                      raise RuntimeError("Unexpected file at "+path)
+                  return base64.b64decode(f['content']).decode()
+              files={key:old(key) for key in ('README.md',INTRO,DASH)}
+              prior=files['README.md'] or ""
+              fresh=not prior.startswith(MARK)
+              optin=(os.environ.get("REPLACE_README")=="true" and os.environ.get('GITHUB_EVENT_NAME')=="workflow_dispatch")
+              if fresh:
+                  if any(files[k] is not None for k in (INTRO,DASH)):
+                      raise SystemExit("Existing artwork detected. No files changed.")
+                  root=api(f"{ROOT}/contents?ref={base}")
+                  if any(f['name'].lower().split('.')[0]=="readme" and f['name']!='README.md' for f in root):
+                      raise SystemExit("An alternate README exists. Check it before using this setup.")
+                  starter=prior.strip().lower() in ('','# '+OWNER.lower(),'# hi there 👋','## hi there 👋')
+                  if (re.fullmatch(r"##? Hi there 👋\s*<!--(?:(?!-->).)*-->",prior.strip(),re.S)
+                          and "special" in prior and "profile" in prior
+                          and "Here are some ideas to get you started" in prior):
+                      starter=True
+                  if not starter and not optin:
+                      raise SystemExit("Existing README kept. Review it, then use Run workflow and select the replacement option if desired.")
+              try:
+                  langs,names=repositories()
+              except (RuntimeError, OSError, KeyError, ValueError, TypeError) as e:
+                  print("::warning::Language totals unavailable:",type(e).__name__)
+                  langs,names={},{}
+              updates={}
+              if fresh or files[INTRO] is None:
+                  updates[INTRO]=intro(branch)
+              if fresh:
+                  try: urls=project_links(names)
+                  except (RuntimeError, OSError, KeyError, ValueError, TypeError) as e:
+                      print("::warning::Public links unavailable. Keeping project text.",type(e).__name__)
+                      urls={}
+                  updates['README.md']=readme(urls)
+              try:
+                  stats=collect()
+                  updates[DASH]=metrics(stats,langs)
+              except (RuntimeError, OSError, KeyError, ValueError, TypeError) as e:
+                  print("::warning::GitHub metrics unavailable. Keeping the last good graphic.",type(e).__name__)
+                  if not files[DASH]:
+                      updates[DASH]=fallback()
+              # Keep all other files intact and save all changes in one fast-forward commit.
+              changes=[{"path":k,"mode":"100644","type":"blob","content":v}
+                       for k,v in updates.items() if files[k]!=v]
+              if not changes:
+                  print("No new activity to publish.")
+                  return
+              new=api(ROOT+"/git/trees",{"base_tree":tree,"tree":changes})["sha"]
+              commit=api(ROOT+"/git/commits",{
+                  "message":"Set up GitHub Overview" if fresh else "Refresh GitHub activity",
+                  "tree":new,"parents":[base]})["sha"]
+              api(ROOT+"/git/refs/heads/"+ref,{"sha":commit,"force":False},"PATCH")
+              print("Published",', '.join(c['path'] for c in changes))
+              print("Open https://github.com/"+OWNER)
+          if __name__=="__main__":
+              build()
