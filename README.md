@@ -1,56 +1,96 @@
 <!-- rafay-overview:v1 -->
-![Abdul Rafay Jamil — Software Engineering student at FAST-NUCES Islamabad. AI, backend and full-stack development.](assets/rafay-terminal.svg)
+<a name="top"></a>
+<picture>
+  <source media="(max-width: 650px)" srcset="assets/overview-mobile.svg">
+  <img width="100%" src="assets/overview-intro.svg" alt="Abdul Rafay Jamil • Software Engineering at FAST-NUCES Islamabad • Open to software and AI internships • Open-Source Discovery, Turning Ideas into Systems, Applied &amp; Emerging AI">
+</picture>
 
-**Open to software and AI engineering internships** · Islamabad, Pakistan · [LinkedIn](https://www.linkedin.com/in/abdul-rafay-jamil-64b0a0316/)
+<p align="center"><a href="#featured-projects"><img width="21%" alt="01 Featured Projects" src="assets/jump-1.svg"></a><a href="#tech-stack"><img width="15%" alt="02 Tech Stack" src="assets/jump-2.svg"></a><a href="#development-metrics"><img width="24%" alt="03 Development Metrics" src="assets/jump-3.svg"></a><a href="#beyond-code"><img width="18%" alt="04 Beyond Code" src="assets/jump-4.svg"></a><a href="#connect-with-me"><img width="21%" alt="05 Connect With Me" src="assets/jump-5.svg"></a></p>
 
-## Selected projects
+## Featured Projects
 
-### [IdeAxis](https://github.com/Abdul-Rafay-Jamil/IdeAxis) · Decision engine
+<table>
+<tr>
+<td width="33%" valign="top">
+<img width="100%" src="assets/ideaxis-card.svg" alt="Decision engine">
+<h3>IdeAxis</h3>
+<p>Compare software ideas and see when a small change in scores reverses a recommendation.</p>
+<p><code>Python</code> <code>FastAPI</code> <code>PostgreSQL</code></p>
+<details><summary>My contribution</summary>
+<p>I built the API gateway and decision engine with a teammate working on retrieval and scoring. My engine tests 14 changes to scores and weights. I added 39 tests for the API and engine.</p>
+<p><a href="https://github.com/Abdul-Rafay-Jamil/IdeAxis/pull/8">Verdict engine</a></p>
+</details>
+<p><strong><a href="https://github.com/Abdul-Rafay-Jamil/IdeAxis">Repository</a> ↗</strong></p>
+</td>
+<td width="33%" valign="top">
+<img width="100%" src="assets/rahbar-card.svg" alt="Policy search · Team project">
+<h3>RAHBAR</h3>
+<p>Ask a university policy question and follow the citations back to the handbook.</p>
+<p><code>FastAPI</code> <code>ChromaDB</code> <code>Redis</code></p>
+<details><summary>My contribution</summary>
+<p>I connected local embeddings to hosted answer generation and fixed a Redis bug that confused “above” and “below.” All 18 pairs of opposing questions stayed separate. Our tests measured 94.29% Recall@5 on 642 chunks.</p>
+<p><a href="https://github.com/mominkhawaja-codes/rahbar-rag-kubernetes/pull/17">API and caching</a></p>
+</details>
+<p><strong><a href="https://github.com/Abdul-Rafay-Jamil/RAHBAR">Team project</a> ↗</strong></p>
+</td>
+<td width="33%" valign="top">
+<img width="100%" src="assets/studybuddy-card.svg" alt="Collaborative learning">
+<h3>StudyBuddy</h3>
+<p>Turn course notes into quizzes, flashcards and a study plan. Discuss them in a group chat.</p>
+<p><code>Next.js</code> <code>Supabase</code> <code>Gemini API</code></p>
+<details><summary>My contribution</summary>
+<p>I built the app in TypeScript with Google sign-in, WebSockets and Gemini. I delivered 44 user stories in three Scrum sprints and deployed the app on Vercel.</p>
+</details>
+<p><strong><a href="mailto:AbdulRafayJamil.dev@gmail.com?subject=StudyBuddy%20demo">Request a demo</a> ↗</strong></p>
+</td>
+</tr>
+</table>
 
-Would a small change to a score reverse a recommendation? I built the API gateway and decision engine for our two-person project. The engine tests **14 changes to scores and weights** and flags recommendations that change as a result. · [My pull request](https://github.com/Abdul-Rafay-Jamil/IdeAxis/pull/8)
+## Tech Stack
+
+![Python, TypeScript, React, FastAPI, PostgreSQL, Gemini API, Docker, Git](assets/core-stack.svg)
 
 <details>
-<summary>How I tested the system</summary>
-
-I integrated four services and tested recovery on a local Kubernetes cluster using simulated scores. That let us check how the services handled failures independently of model output.
-
+<summary><strong>Languages</strong></summary>
+<p><code>Python</code> <code>TypeScript</code> <code>JavaScript</code> <code>C++</code> <code>SQL</code></p>
 </details>
-
-### [RAHBAR](https://github.com/Abdul-Rafay-Jamil/RAHBAR) · Policy search · Team contribution
-
-I fixed a Redis cache bug that treated **“above” and “below”** as equivalent in policy questions. I also connected local embeddings to a hosted language model. · [My pull request](https://github.com/mominkhawaja-codes/rahbar-rag-kubernetes/pull/17)
-
 <details>
-<summary>What the retrieval test measured</summary>
-
-On a 14-document index with 642 chunks, the team’s evaluation reported **94.29% Recall@5** for both clean queries and queries with seeded typos. This metric measures retrieval of relevant passages. Answer quality needs a separate evaluation.
-
+<summary><strong>AI &amp; retrieval</strong></summary>
+<p><code>Gemini API</code> <code>Ollama</code> <code>ChromaDB</code> <code>BGE</code> <code>RAG</code></p>
 </details>
-
-### StudyBuddy · Collaborative learning
-
-I built a Next.js app that turns course notes into quizzes, flashcards and a seven-day revision plan. Students can discuss questions in real time over WebSockets.
-
 <details>
-<summary>How the app fits together</summary>
-
-I used TypeScript and Next.js for the app, Google OAuth for sign-in, Supabase for data and the Gemini API for study tools. I deployed it on Vercel.
-
+<summary><strong>Web</strong></summary>
+<p><code>React</code> <code>Next.js</code> <code>Tailwind CSS</code> <code>WebSockets</code></p>
+</details>
+<details>
+<summary><strong>Backend &amp; data</strong></summary>
+<p><code>FastAPI</code> <code>PostgreSQL</code> <code>Redis</code> <code>Supabase</code></p>
+</details>
+<details>
+<summary><strong>Delivery</strong></summary>
+<p><code>Docker</code> <code>Kubernetes</code> <code>GitHub Actions</code> <code>Vercel</code></p>
+</details>
+<details>
+<summary><strong>Testing &amp; tools</strong></summary>
+<p><code>Pytest</code> <code>Git</code> <code>Codex</code> <code>Claude</code></p>
 </details>
 
-I also contributed to [Civic Pulse](https://github.com/Abdul-Rafay-Jamil/Civic_Pulse), where operators review and prioritize AI-classified civic reports.
+## Development Metrics
 
-## Tools I use
+![GitHub contributions, languages and animated contribution snake](assets/rafay-activity.svg)
 
-| Area | Tools |
-| --- | --- |
-| AI & retrieval | Python, embeddings, hybrid search, ChromaDB, Gemini API |
-| Backend & data | FastAPI, PostgreSQL, Redis, WebSockets |
-| Web | TypeScript, React, Next.js, Supabase |
-| Testing & delivery | Pytest, Docker, Kubernetes, GitHub Actions |
+[Repositories](https://github.com/Abdul-Rafay-Jamil?tab=repositories) · [Public pull requests](https://github.com/search?q=is%3Apr+is%3Apublic+author%3AAbdul-Rafay-Jamil&type=pullrequests)
 
-## Development metrics
+## Beyond Code
 
-![GitHub activity, language breakdown and animated contribution grid](assets/rafay-activity.svg)
+[![Replay of my rapid game as White on 26 December 2026. Open the game on Chess.com to step through the moves.](assets/chess-replay.svg)](https://www.chess.com/game/live/190884903508)
 
-[Repositories](https://github.com/Abdul-Rafay-Jamil?tab=repositories) · [Public pull requests](https://github.com/search?q=is%3Apr+is%3Apublic+author%3AAbdul-Rafay-Jamil&type=pullrequests) · [Connect on LinkedIn](https://www.linkedin.com/in/abdul-rafay-jamil-64b0a0316/)
+[View chess profile ↗](https://www.chess.com/member/abdulrafay_jamil) &nbsp; · &nbsp; [View game and control playback ↗](https://www.chess.com/game/live/190884903508)
+
+## Connect With Me
+
+I’m open to **software and AI engineering internships** in Islamabad and remotely.
+
+**[📄 View résumé (PDF)](assets/Abdul-Rafay-Jamil-Resume.pdf)** &nbsp; · &nbsp; [LinkedIn](https://www.linkedin.com/in/abdul-rafay-jamil-64b0a0316/) &nbsp; · &nbsp; [AbdulRafayJamil.dev@gmail.com](mailto:AbdulRafayJamil.dev@gmail.com)
+
+<p align="right"><a href="#top">Back to top ↑</a></p>
