@@ -2,7 +2,7 @@
 <a name="top"></a>
 <picture>
   <source media="(max-width: 650px)" srcset="assets/overview-mobile.svg">
-  <img width="100%" src="assets/overview-intro.svg" alt="Abdul Rafay Jamil • Software Engineering at FAST-NUCES Islamabad • Open to software and AI internships • Open-Source Discovery, Turning Ideas into Systems, Applied &amp; Emerging AI">
+  <img width="100%" src="assets/overview-intro.svg" alt="Abdul Rafay Jamil • Software Engineering at FAST-NUCES Islamabad • Available to Collaborate • Open-Source Discovery, Turning Ideas into Systems, Applied &amp; Emerging AI">
 </picture>
 
 <p align="center"><a href="#featured-projects"><img width="21%" alt="01 Featured Projects" src="assets/jump-1.svg"></a><a href="#tech-stack"><img width="15%" alt="02 Tech Stack" src="assets/jump-2.svg"></a><a href="#development-metrics"><img width="24%" alt="03 Development Metrics" src="assets/jump-3.svg"></a><a href="#beyond-code"><img width="18%" alt="04 Beyond Code" src="assets/jump-4.svg"></a><a href="#connect-with-me"><img width="21%" alt="05 Connect With Me" src="assets/jump-5.svg"></a></p>
@@ -12,7 +12,7 @@
 <table>
 <tr>
 <td width="33%" valign="top">
-<img width="100%" src="assets/ideaxis-card.svg" alt="Decision engine">
+<img width="100%" src="assets/IdeAxis.png" alt="IdeAxis — Discover. Evaluate. Decide.">
 <h3>IdeAxis</h3>
 <p>Compare software ideas and see when a small change in scores reverses a recommendation.</p>
 <p><code>Python</code> <code>FastAPI</code> <code>PostgreSQL</code></p>
@@ -23,7 +23,7 @@
 <p><strong><a href="https://github.com/Abdul-Rafay-Jamil/IdeAxis">Repository</a> ↗</strong></p>
 </td>
 <td width="33%" valign="top">
-<img width="100%" src="assets/rahbar-card.svg" alt="Policy search · Team project">
+<img width="100%" src="assets/RAHBAR.png" alt="RAHBAR — Ask the handbook.">
 <h3>RAHBAR</h3>
 <p>Ask a university policy question and follow the citations back to the handbook.</p>
 <p><code>FastAPI</code> <code>ChromaDB</code> <code>Redis</code></p>
@@ -34,7 +34,7 @@
 <p><strong><a href="https://github.com/Abdul-Rafay-Jamil/RAHBAR">Team project</a> ↗</strong></p>
 </td>
 <td width="33%" valign="top">
-<img width="100%" src="assets/studybuddy-card.svg" alt="Collaborative learning">
+<img width="100%" src="assets/StudyBuddy.png" alt="StudyBuddy — Learn together.">
 <h3>StudyBuddy</h3>
 <p>Turn course notes into quizzes, flashcards and a study plan. Discuss them in a group chat.</p>
 <p><code>Next.js</code> <code>Supabase</code> <code>Gemini API</code></p>
@@ -89,8 +89,12 @@
 
 ## Connect With Me
 
-I’m open to **software and AI engineering internships** in Islamabad and remotely.
+Interested in software engineering, applied AI, and building meaningful products together? Let's connect.
 
-**[📄 View résumé (PDF)](assets/Abdul-Rafay-Jamil-Resume.pdf)** &nbsp; · &nbsp; [LinkedIn](https://www.linkedin.com/in/abdul-rafay-jamil-64b0a0316/) &nbsp; · &nbsp; [AbdulRafayJamil.dev@gmail.com](mailto:AbdulRafayJamil.dev@gmail.com)
+<p align="left">
+  <a href="mailto:AbdulRafayJamil.dev@gmail.com"><img src="assets/contact-email.svg" width="138" alt="Email Me"></a>&nbsp;
+  <a href="https://www.linkedin.com/in/abdul-rafay-jamil-64b0a0316/"><img src="assets/contact-linkedin.svg" width="154" alt="LinkedIn"></a>&nbsp;
+  <a href="assets/Abdul-Rafay-Jamil-Resume.pdf"><img src="assets/contact-resume.svg" width="182" alt="Résumé (PDF)"></a>
+</p>
 
-<p align="right"><a href="#top">Back to top ↑</a></p>
+<p align="right"><a href="#top"><img src="assets/contact-top.svg" width="42" alt="Back to top"></a></p>
